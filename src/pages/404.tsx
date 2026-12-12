@@ -17,7 +17,9 @@ import { SITE_TITLE } from "@/utils/site";
 
 const home = (label: string) => (
   <NextLink className="lnk" href="/">
-    <span className="lnk-t">{label}</span>
+    <span className="lnk-t">
+      <span>{label}</span>
+    </span>
   </NextLink>
 );
 

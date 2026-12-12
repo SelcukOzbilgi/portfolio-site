@@ -92,7 +92,7 @@ export function JobItem({
               : {})}
           >
             <span className="lnk-t" style={pen(seed)}>
-              {org}
+              <span>{org}</span>
             </span>
           </a>
         ) : (

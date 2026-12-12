@@ -69,7 +69,9 @@ export function Linked({ text, seed }: { text: string; seed: number }) {
           className="lnk-t"
           style={{ "--pen": underline(seed + bit.at) } as React.CSSProperties}
         >
-          {bit.text}
+          {/* in a span of its own, so the guide's number sits under it
+              (.lnk-t > * in globals.css) */}
+          <span>{bit.text}</span>
         </span>
         <span className="sr-only"> (opens in a new tab)</span>
       </a>
