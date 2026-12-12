@@ -781,11 +781,14 @@ html {
     opacity 280ms ease;
 }
 
-/* (a :has can't hold another :has, so the focused phrase is named outright:
-   .net-on, the part of "the internet" that takes the focus) */
+/* (a :has can't hold another :has: the inner one is dropped without a word,
+   so what has the focus is named outright: .net-on, the part of "the
+   internet" that takes it, and a logo in the fan reached by Tab, which would
+   otherwise sit on the sharp text) */
 .v2[data-stage="settled"]:has(
-  .net:is(:hover, :focus-visible, :has(:focus-visible), [data-open]),
-  .net-on:focus-visible
+  .net:is(:hover, :focus-visible, [data-open]),
+  .net-on:focus-visible,
+  .dock-item:focus-visible
 )
 .fade {
   filter: blur(3px);
@@ -794,8 +797,9 @@ html {
 
 /* the other phrase with a fan (the socials, or work's parts) goes with it */
 .v2[data-stage="settled"]:has(
-  .net:is(:hover, :focus-visible, :has(:focus-visible), [data-open]),
-  .net-on:focus-visible
+  .net:is(:hover, :focus-visible, [data-open]),
+  .net-on:focus-visible,
+  .dock-item:focus-visible
 )
 .net:not(:hover, :focus-visible, :has(:focus-visible), [data-open]) {
   filter: blur(3px);
