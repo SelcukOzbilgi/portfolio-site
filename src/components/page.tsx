@@ -1,9 +1,9 @@
 import NextLink from "next/link";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Bosphorus } from "@/components/istanbul/icon";
-import { LOOK, TEXT_FAMILY, TextureFilters } from "@/components/options";
+import { LOOK, TextureFilters } from "@/components/options";
 import { underline } from "@/components/sketch";
-import { labelLinks } from "@/utils/label-links";
+import { labelLinks, watchLabels } from "@/utils/label-links";
 
 /*
  * the frame every page but the front one sits in: the front page's heading,
@@ -40,17 +40,12 @@ export function Page({
   const columnRef = useRef<HTMLDivElement>(null);
 
   // the numbers on the cobalt lines and the size on the box, as on the front
-  // page: again whenever the window or the font changes, or anything redraws
-  useEffect(() => {
-    const refit = () => columnRef.current && labelLinks(columnRef.current);
-    let live = true;
-    document.fonts.load(`16px "${TEXT_FAMILY}"`).then(() => live && refit());
-    window.addEventListener("resize", refit);
-    return () => {
-      live = false;
-      window.removeEventListener("resize", refit);
-    };
-  }, []);
+  // page, kept right as links show, the window or the font changes (see
+  // watchLabels), and written again whenever anything redraws
+  useEffect(
+    () => (columnRef.current ? watchLabels(columnRef.current) : undefined),
+    [],
+  );
   useLayoutEffect(() => {
     if (columnRef.current) labelLinks(columnRef.current);
   });

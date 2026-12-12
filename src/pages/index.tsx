@@ -21,7 +21,7 @@ import {
   underline,
 } from "@/components/sketch";
 import { PARTS } from "@/content/work";
-import { labelLinks } from "@/utils/label-links";
+import { labelLinks, watchLabels } from "@/utils/label-links";
 import { copyText, shuffleText } from "@/utils/shuffle-text";
 import {
   CONTACT_EMAIL,
@@ -263,6 +263,12 @@ export default function Home() {
       window.removeEventListener("resize", refit);
     };
   }, []);
+
+  // and keep them right as links show or the font swaps (see watchLabels)
+  useEffect(
+    () => (columnRef.current ? watchLabels(columnRef.current) : undefined),
+    [],
+  );
 
   // the numbers on the cobalt lines and the name's box are written straight
   // onto the page, so write them again after anything redraws it
