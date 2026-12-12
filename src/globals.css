@@ -509,8 +509,13 @@ html {
   }
 }
 
+/* a link that wraps (a long post title on a phone) is measured line by line:
+   each line gets its own capped line, and the number on the last one is
+   that line's width (labelLinks), not the whole link's */
 .v2[data-marks="guide"] .lnk-t {
   --line: var(--blue);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   padding-bottom: 0.1em;
   background:
     linear-gradient(var(--line), var(--line)) 0 100% / 1px 7px no-repeat,
