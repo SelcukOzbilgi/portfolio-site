@@ -228,6 +228,9 @@ export default function NotFound() {
     };
     measure();
     document.fonts.ready.then(measure);
+    // and again as the window changes, as everywhere else
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
   }, []);
 
   return (
