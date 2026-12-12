@@ -57,6 +57,13 @@
   line-height: 1.5;
 }
 
+/* the mono face sits low in its line, so at this size the cobalt line and
+   the white chip of its number would cut into the letters' feet: the line
+   goes a few pixels lower (inline padding moves nothing else) */
+.v2[data-marks="guide"] .jobs .lnk-t {
+  padding-bottom: calc(0.1em + 4px);
+}
+
 .v2 .job {
   display: flex;
   justify-content: space-between;
