@@ -15,7 +15,7 @@
  * one (reset). tearing a stopped song's ticket starts it again, as at the
  * door (onTear, inside the pointerup).
  *
- * only the stub tears: the credit and Apple's badge are on the ticket.
+ * only the stub tears; the ticket itself stays.
  * it's a bonus (the play and replay buttons do the same); with reduced
  * motion nothing moves: a pull far enough fades the stub out. mouse, pen
  * and touch alike; the stub takes the pointer as it's pressed and the

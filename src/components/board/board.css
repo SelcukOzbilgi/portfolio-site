@@ -580,9 +580,9 @@
   flex-wrap: wrap;
   align-items: center;
   column-gap: 8px;
-  /* (round 8r: no taller than it was before the badge, so the photos
-     round the record keep their places) */
-  padding: 4px 4px 0 10px;
+  /* (round 8z: no credit row under the song any more; board/arrange.ts
+     TICKET_H is its height) */
+  padding: 5px 4px 5px 10px;
   /* (the paper is drawn under it: the ticket, and its stub at the end) */
   border: 1px solid #0000;
   text-align: left;
@@ -661,9 +661,10 @@
     radial-gradient(circle 4px at 0 100%, #0000 96%, #000) bottom / 100% 51%
     no-repeat;
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 6.5px;
+  /* (round 8z: a shorter ticket, so a little smaller to stay whole on it) */
+  font-size: 6.2px;
   line-height: 1.15;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: #9a917f;
   white-space: nowrap;
 }
@@ -783,11 +784,6 @@
   margin-inline: calc((var(--uw) - var(--pill)) / 2);
 }
 
-/* (no song, no credit row under it) */
-.v2 .board-now:not([data-song]) {
-  padding-bottom: 4px;
-}
-
 .v2 .board-now[hidden],
 .v2 .board-hint[hidden] {
   display: none;
@@ -818,64 +814,6 @@
   object-fit: cover;
   background: #eeede7;
   box-shadow: inset 0 0 0 1px rgb(20 20 20 / 0.06);
-}
-
-/* round 8r: a row of its own under the song, across the ticket: the
-   preview's credit, small and quiet, and Apple's small badge (round 8x:
-   on the ticket itself, never on the stub), under a fine rule that fills
-   with ink as the song plays. (round 8y: a solid rule, not dots: dots are
-   where the ticket tears, and only the stub tears) */
-.v2 .board-foot {
-  display: flex;
-  flex: 0 0 calc(100% + 14px);
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  height: 24px;
-  margin: 0 -4px 0 -10px;
-  /* (well clear of the stub: the credit is the ticket's, and stays when
-     the stub is torn off) */
-  padding: 0 18px 0 11px;
-  background:
-    linear-gradient(rgb(20 20 20 / 0.09), rgb(20 20 20 / 0.09)) 0 0 / 100% 1px
-    no-repeat content-box;
-}
-
-.v2 .board-courtesy {
-  overflow: hidden;
-  min-width: 0;
-  font-family: var(--font-text), Georgia, serif;
-  font-size: 11px;
-  font-style: italic;
-  line-height: 1.4;
-  color: #82796b;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Apple's small Apple Music badge (their hosted file), 14px high (Apple's
-   least is 12), 1.4px kept clear round it (a tenth of its height) inside
-   a 24px-high link; the image itself is never filtered, faded, clipped or
-   moved: the focus ring goes on the link round it */
-.v2 .board-apple {
-  display: block;
-  flex: none;
-  padding-block: 5px;
-  border-radius: 4px;
-  line-height: 0;
-  -webkit-user-drag: none;
-}
-
-.v2 .board-apple img {
-  display: block;
-  width: auto;
-  max-width: none;
-  height: 14px;
-}
-
-.v2 .board-apple:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
 }
 
 /* four little bars: still until a song plays */
@@ -1067,7 +1005,7 @@
   fill: currentColor;
 }
 
-/* a 34px place to press (round 8r: 44 left no room for the credit row),
+/* a 34px place to press (round 8r: 44 was too tall for the ticket),
    a smaller round cross in it */
 .v2 .board-eject {
   position: relative;
@@ -1112,13 +1050,12 @@
 .v2 .board-progress {
   position: absolute;
   right: 9px;
-  bottom: 23px;
+  bottom: 3px;
   left: 11px;
   height: 1px;
   background: var(--ink);
   opacity: 0.45;
   clip-path: inset(0 calc((1 - var(--p, 0)) * 100%) 0 0);
-  /* (on the credit row's edge: never in the way of Apple's link) */
   pointer-events: none;
 }
 

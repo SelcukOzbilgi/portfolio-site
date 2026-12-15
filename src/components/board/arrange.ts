@@ -476,11 +476,11 @@ export function tiesFor(
   return ties;
 }
 
-/** how tall what's playing is (board.css: the song, and the credit under
- * it), with the song and who it's by on one line or (where there's room)
- * on two; and how far under the record's box it starts */
-export const TICKET_H = 65;
-export const TICKET_TALL = 69.5;
+/** how tall what's playing is (board.css: the song; round 8z, no credit
+ * row under it), with the song and who it's by on one line or (where
+ * there's room) on two; and how far under the record's box it starts */
+export const TICKET_H = 47;
+export const TICKET_TALL = 51.5;
 const TICKET_TOP = 14 - ZONE_LIFT;
 
 /**

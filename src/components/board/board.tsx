@@ -40,12 +40,6 @@ const NUDGE_PX = 12; // an arrow key; with shift, four times as far
 // the record comes up to speed over a song's first moments, and runs down
 // to a stop over its last END_S seconds (as its sound fades)
 const SPIN_UP_S = 0.8;
-// Apple's own small Apple Music badge (78x16), from Apple's marketing tools:
-// used as served, never copied here or recoloured, and never under the 12px
-// Apple allows for it (the 30px "Listen on" badge doesn't fit under the
-// record without pushing the photos away; round 8r)
-const APPLE_BADGE =
-  "https://toolbox.marketingtools.apple.com/api/v2/badges/listen-on-apple-music/compact/en-us";
 // a string round the board between each photo and the next, and three to
 // the record: the paths are made here and drawn by motion.ts
 const TIES = BOARD.length + Math.min(3, BOARD.length);
@@ -566,38 +560,8 @@ export function Board({
               <path d="M3 3l6 6M9 3l-6 6" />
             </svg>
           </button>
-          {/* a row of its own: the preview's credit, and Apple's badge to
-              the song (their preview terms ask for both, next to the sound) */}
-          {song ? (
-            <span className="board-foot">
-              <span className="board-courtesy">
-                provided courtesy of iTunes
-              </span>
-              {song.appleUrl ? (
-                <a
-                  className="board-apple"
-                  href={song.appleUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  draggable={false}
-                >
-                  {/* biome-ignore lint/performance/noImgElement: Apple's hosted badge, shown exactly as served */}
-                  <img
-                    src={APPLE_BADGE}
-                    alt="Listen on Apple Music"
-                    width={68}
-                    height={14}
-                    decoding="async"
-                    draggable={false}
-                  />
-                  <span className="sr-only"> (opens in a new tab)</span>
-                </a>
-              ) : null}
-            </span>
-          ) : null}
           {/* the stub at the ticket's end, past a dotted line: only the
-              ticket's marks on it, and it tears off (tear.ts); the credit
-              and Apple's badge are on the ticket and stay */}
+              ticket's marks on it, and it tears off (tear.ts) */}
           {song ? (
             <span className="board-tab" ref={tab} aria-hidden="true">
               <span className="board-edge">
