@@ -467,7 +467,7 @@
 /* the turntable in the middle (round 8h): --z is the height of its wooden
    plinth, and it's 1.2354 times as wide (arrange.ts DECK_ASPECT); its
    picture runs a little past that box for its soft shadow */
-.v2 .board-zone {
+.v2 :is(.board-zone, .board-armzone) {
   position: absolute;
   top: calc(50% - 30px);
   left: 50%;
@@ -478,12 +478,26 @@
   transition: scale 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.v2 .board-zone[data-hot] {
+/* round 8z fix: the tonearm's own layer, the deck's box again, over the
+   photos at rest (motion.ts stacks them from 10 up; one held is 1000), so
+   a photo lying on the record goes under the arm, as it would. the whole
+   arm is in it, base and cue lever too (arm-base.webp, over the same
+   pixels in the deck), so a photo never splits it. it takes no press */
+.v2 .board-armzone {
+  z-index: 40;
+  pointer-events: none;
+  /* (the arm's turn at rest; its other turns are with its rules below) */
+  --arm-a: var(--arm-rest, -15deg);
+}
+
+.v2 .board-zone[data-hot],
+.v2 .board-zone[data-hot] ~ .board-armzone {
   scale: 1.02;
 }
 
-/* the deck, and its tonearm laid back over the record (the same canvas) */
-.v2 :is(.board-deck, .board-arm) {
+/* the deck, and its tonearm laid back over the record, with its base (the
+   same canvas, the same box: the base is the deck's own pixels) */
+.v2 :is(.board-deck, .board-arm, .board-arm-base) {
   position: absolute;
   top: -0.713%;
   left: -0.577%;
@@ -1257,7 +1271,7 @@
     animation: board-sheet-in 0.45s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .v2 :is(.board-head, .board-zone, .board-under) {
+  .v2 :is(.board-head, .board-zone, .board-armzone, .board-under) {
     animation: board-fade 0.35s ease-out 0.1s backwards;
   }
 
@@ -1312,6 +1326,7 @@
   .v2
     :is(
       .board-zone,
+      .board-armzone,
       .board-record::after,
       .board-shut,
       .board-eject::before,
@@ -1328,7 +1343,8 @@
     animation: none;
   }
 
-  .v2 .board-zone[data-hot] {
+  .v2 .board-zone[data-hot],
+  .v2 .board-zone[data-hot] ~ .board-armzone {
     scale: none;
   }
 }
@@ -1400,30 +1416,150 @@
   overflow: clip;
 }
 
-/* round 8q: when a preview runs out the record slows to a stop (its speed
-   is set from the song's time in board.tsx), then the tonearm lifts a
-   little off it: hinged where it meets the arm drawn on the deck, a touch
-   larger (nearer) and turned a few degrees out from the groove. playing
-   again sets it back down. (only the cut-out lower arm moves: a full swing
-   to the rest would need the deck re-cut without its arm) */
-.v2 .board-arm {
-  transform-origin: 77.26% 35.77%;
-  transition:
-    rotate 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-    scale 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+/* round 8z: the tonearm, a picture of its own (arm-full.webp; the deck
+   is drawn without it, deck-base.webp), turned about its pivot on the base
+   (--arm-a; the angles from board.tsx). at rest it's out past the record;
+   a song: lifted, swung in over the lead-in, lowered, then carried in with
+   the song (--arm-p, from the audio's own time) with a slight sway as the
+   record turns; lifted as the song's last seconds fade and while it's
+   paused; home to its rest once the record has stopped. its shadow is a
+   dark copy of it set off down and to the right, further when it's lifted.
+   only turns, scales and moves */
+/* (a song from the lead-in: there, wherever the song is meanwhile) */
+.v2 .board-armzone[data-arm="cue"] {
+  --arm-a: var(--arm-lead, -4.8deg);
 }
 
-.v2 .board-zone[data-lifted] .board-arm {
-  rotate: -3deg;
-  scale: 1.035;
-  transition-duration: 0.7s;
-  transition-delay: 0.15s;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+.v2 .board-armzone:is([data-arm="play"], [data-arm="lift"]) {
+  --arm-a: calc(
+    var(--arm-lead, -4.8deg) +
+    var(--arm-span, 22.4deg) *
+    var(--arm-p, 0)
+  );
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .v2 .board-arm,
-  .v2 .board-zone[data-lifted] .board-arm {
-    transition: none;
+.v2 :is(.board-arm-shade, .board-arm-top) {
+  position: absolute;
+  inset: 0;
+}
+
+.v2 :is(.board-arm-shade img, .board-arm-top) {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  transform-origin: 83.4% 16.21%;
+  rotate: var(--arm-a);
+}
+
+.v2 .board-arm-shade {
+  opacity: 0.34;
+  translate: 0.45% 0.85%;
+}
+
+.v2 .board-arm-shade img {
+  filter: brightness(0) blur(1.2px);
+}
+
+/* lifted off the record */
+.v2 .board-armzone:is(
+    [data-arm="cue"],
+    [data-arm="lift"],
+    [data-arm="play"][data-fade]
+  )
+  .board-arm-top {
+  scale: 1.025;
+}
+
+.v2
+  .board-armzone:is(
+    [data-arm="cue"],
+    [data-arm="lift"],
+    [data-arm="play"][data-fade]
+  )
+  .board-arm-shade {
+  opacity: 0.24;
+  translate: 1% 1.9%;
+}
+
+/* how it moves between those (reduced motion: it doesn't, it's just there) */
+@media (prefers-reduced-motion: no-preference) {
+  /* home: swung back once the record has stopped, then set down */
+  .v2 :is(.board-arm-shade img, .board-arm-top) {
+    transition:
+      rotate 0.9s cubic-bezier(0.45, 0, 0.2, 1) 0.25s,
+      scale 0.3s ease-out 1.15s;
+    animation: board-arm-sway 1.8s ease-in-out infinite paused;
+  }
+
+  .v2 .board-arm-shade {
+    transition:
+      translate 0.3s ease-out 1.15s,
+      opacity 0.3s ease-out 1.15s;
+  }
+
+  /* a song from the lead-in: all the way up first (0.2 s), then swung
+     there (0.7 s); board.tsx holds this for CUE_MS, so it's never cut short */
+  .v2 .board-armzone[data-arm="cue"] :is(.board-arm-shade img, .board-arm-top) {
+    transition:
+      rotate 0.7s cubic-bezier(0.45, 0, 0.2, 1) 0.2s,
+      scale 0.2s ease-out;
+  }
+
+  .v2 .board-armzone[data-arm="cue"] .board-arm-shade {
+    transition:
+      translate 0.2s ease-out,
+      opacity 0.2s ease-out;
+  }
+
+  /* playing: set down (it's over the groove already: the cue or the lift
+     put it there); then it follows the song (the angle moves every frame,
+     smoothed) */
+  .v2 .board-armzone[data-arm="play"]
+    :is(.board-arm-shade img, .board-arm-top) {
+    transition:
+      rotate 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+      scale 0.3s ease-in-out 0.1s;
+  }
+
+  .v2 .board-armzone[data-arm="play"] .board-arm-shade {
+    transition:
+      translate 0.3s ease-in-out 0.1s,
+      opacity 0.3s ease-in-out 0.1s;
+  }
+
+  /* lifting off: at the end's fade, or a pause, where it is */
+  .v2 .board-armzone:is([data-arm="lift"], [data-arm="play"][data-fade])
+    :is(.board-arm-shade img, .board-arm-top) {
+    transition:
+      rotate 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+      scale 0.25s ease-out;
+  }
+
+  .v2
+    .board-armzone:is([data-arm="lift"], [data-arm="play"][data-fade])
+    .board-arm-shade {
+    transition:
+      translate 0.25s ease-out,
+      opacity 0.25s ease-out;
+  }
+
+  /* the sway, once a turn of the record (its speed is the record's, set in
+     board.tsx) */
+  .v2 .board-armzone[data-arm="play"]:is([data-playing], [data-coast]):not(
+      [data-fade]
+    )
+    :is(.board-arm-shade img, .board-arm-top) {
+    animation-play-state: running;
+  }
+}
+
+@keyframes board-arm-sway {
+  25% {
+    transform: rotate(0.25deg);
+  }
+
+  75% {
+    transform: rotate(-0.25deg);
   }
 }

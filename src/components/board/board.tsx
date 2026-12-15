@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   type Layout,
   type Places,
@@ -40,8 +41,19 @@ const NUDGE_PX = 12; // an arrow key; with shift, four times as far
 // the record comes up to speed over a song's first moments, and runs down
 // to a stop over its last END_S seconds (as its sound fades)
 const SPIN_UP_S = 0.8;
+/** the tonearm (round 8z): turned about its pivot from where the art
+ * draws it, in degrees. at rest it's out past the record's edge; it comes
+ * down on the lead-in groove and is carried in across the whole record as
+ * the preview plays, to the run-out groove at its end (board.css) */
+const ARM_REST = -15;
+const ARM_LEAD = -4.8;
+const ARM_RUNOUT = 17.6;
 // a pause: the record runs down to a stop over this long
 const COAST_MS = 600;
+/** a song from the lead-in (a new one, or again): the arm is lifted (0.2 s)
+ * and then swung there (0.7 s, board.css) before it may come down, however
+ * soon the sound is ready (round 8z fix) */
+const CUE_MS = 900;
 // a string round the board between each photo and the next, and three to
 // the record: the paths are made here and drawn by motion.ts
 const TIES = BOARD.length + Math.min(3, BOARD.length);
@@ -86,6 +98,8 @@ export function Board({
   const [sound, setSound] = useState<SongState>("idle");
   const area = useRef<HTMLDivElement>(null);
   const zone = useRef<HTMLDivElement>(null);
+  // the tonearm's own layer, over the photos (one lying on the record too)
+  const armzone = useRef<HTMLDivElement>(null);
   const disc = useRef<HTMLImageElement>(null);
   const now = useRef<HTMLDivElement>(null);
   const time = useRef<HTMLSpanElement>(null);
@@ -104,10 +118,31 @@ export function Board({
   });
   // the one audio element, made the first time a photo is played
   const player = useRef<Player | null>(null);
-
   // when the record last began to turn (a song, or one going on after a
   // pause): it comes up to speed from there
   const turning = useRef(0);
+
+  // the arm on its way to the lead-in (CUE_MS): its own clock, not the
+  // sound's (a song ready in a frame would otherwise skip the lift)
+  const [cueing, setCueing] = useState(false);
+  const cueTimer = useRef(0);
+  const uncue = () => {
+    window.clearTimeout(cueTimer.current);
+    setCueing(false);
+  };
+  const cue = () => {
+    window.clearTimeout(cueTimer.current);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setCueing(false);
+      return;
+    }
+    // (on the page before the song is asked for: that sends the arm's place
+    // back to the start at once, and under "play" it would swing there
+    // straight away, with no lift)
+    flushSync(() => setCueing(true));
+    cueTimer.current = window.setTimeout(() => setCueing(false), CUE_MS);
+  };
+  useEffect(() => () => window.clearTimeout(cueTimer.current), []);
 
   const cardEl = (id: string) =>
     area.current?.querySelector<HTMLElement>(`[data-pin="${id}"]`) ?? null;
@@ -117,6 +152,15 @@ export function Board({
    * so it ends exactly as the sound does). it's the css turn's own speed,
    * so it carries on from wherever the record is; the turn still runs and
    * stops with data-playing. (reduced motion: no turn to slow) */
+  // the tonearm's sway (its css animation; not its moves between places)
+  const sway = () =>
+    armzone.current
+      ?.querySelector(".board-arm")
+      ?.getAnimations({ subtree: true })
+      .filter(
+        (a) => "animationName" in a && a.animationName === "board-arm-sway",
+      ) ?? [];
+
   const spin = (at: number, of: number) => {
     const turn = disc.current
       ?.getAnimations()
@@ -129,11 +173,23 @@ export function Board({
       ? Math.max(0.02, Math.min(1, at / SPIN_UP_S, up, (of - at) / END_S))
       : 1;
     if (Math.abs(turn.playbackRate - rate) > 0.001) turn.playbackRate = rate;
+    // the tonearm's sway rides the record's turn, at its speed
+    for (const a of sway())
+      if (Math.abs(a.playbackRate - rate) > 0.001) a.playbackRate = rate;
   };
 
   /** the bar and the clock, straight from the audio (no re-render) */
   const showTime = (at: number, of: number) => {
-    now.current?.style.setProperty("--p", of ? (at / of).toFixed(4) : "0");
+    const p = of ? (at / of).toFixed(4) : "0";
+    now.current?.style.setProperty("--p", p);
+    // the tonearm follows the song in across the record, and lifts off it
+    // as its last seconds fade
+    const r = armzone.current;
+    if (r) {
+      r.style.setProperty("--arm-p", p);
+      if (of && of - at < END_S) r.dataset.fade = "";
+      else delete r.dataset.fade;
+    }
     if (time.current) time.current.textContent = of ? clock(at) : "";
     // (a pause running the record down sets its own speed)
     const z = zone.current;
@@ -160,8 +216,13 @@ export function Board({
   const place = (pin: Pinned | null) => {
     setPlaced(pin?.id ?? null);
     motion.current?.setPlaced(pin ? BOARD.indexOf(pin) : -1);
-    if (pin?.song) songs().play(songSources(pin.song), pin.song);
-    else player.current?.stop();
+    if (pin?.song) {
+      cue();
+      songs().play(songSources(pin.song), pin.song);
+    } else {
+      uncue();
+      player.current?.stop();
+    }
   };
 
   /** round 8w: what's playing is as wide as the room under the record
@@ -390,9 +451,29 @@ export function Board({
       ? "Play again:"
       : "Play";
 
+  // the tonearm (round 8z): out at its rest; a song from the lead-in (a new
+  // one, or again): lifted, swung to the lead-in, then lowered ("cue" for
+  // CUE_MS, whatever the sound is doing); carried in with the song; lifted
+  // where it is as its last seconds fade (data-fade, from showTime), while
+  // it's paused, or waiting for the sound to go on; home to its rest once
+  // the record has run down at the end
+  const arm =
+    !song || sound === "idle" || sound === "error"
+      ? "rest"
+      : sound === "ended"
+        ? "home"
+        : sound === "paused"
+          ? "lift"
+          : cueing
+            ? "cue"
+            : sound === "loading"
+              ? "lift"
+              : "play";
+
   // a pause: the record runs down to a stop (not dead still at once), and
   // going on it comes back up to speed (spin)
   const was = useRef<SongState>("idle");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on each change of what the song is doing; sway only reads refs
   useEffect(() => {
     const before = was.current;
     was.current = sound;
@@ -402,19 +483,26 @@ export function Board({
     const turn = disc.current
       ?.getAnimations()
       .find((a) => "animationName" in a && a.animationName === "board-spin");
-    if (sound !== "paused" || before !== "playing" || !z || !turn) return;
+    const r = armzone.current;
+    if (sound !== "paused" || before !== "playing" || !z || !r || !turn) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const swaying = sway();
     const from = turn.playbackRate;
     const t0 = performance.now();
     let raf = 0;
+    // (the record and the arm's sway both run down)
     const coast = (on: boolean) => {
-      if (on) z.dataset.coast = "";
-      else delete z.dataset.coast;
+      for (const el of [z, r]) {
+        if (on) el.dataset.coast = "";
+        else delete el.dataset.coast;
+      }
     };
     coast(true);
     const step = (t: number) => {
       const k = Math.min(1, Math.max(0, (t - t0) / COAST_MS));
-      turn.playbackRate = Math.max(0.02, from * (1 - k) * (1 - k));
+      const rate = Math.max(0.02, from * (1 - k) * (1 - k));
+      turn.playbackRate = rate;
+      for (const a of swaying) a.playbackRate = rate;
       if (k < 1) raf = requestAnimationFrame(step);
       else coast(false);
     };
@@ -437,14 +525,16 @@ export function Board({
       p.pause();
       return;
     }
-    if (s === "ended") tear.current?.reset();
+    if (s === "ended") {
+      tear.current?.reset();
+      cue();
+    }
     p.resume();
   };
 
   // the stub tears off (round 8x): set up with each song's ticket; torn
   // off, a stopped song starts again (it's the press, so it may), keeping
   // its torn ticket
-
   const ticket = song ? placed : null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new ticket for each song (placed); the rest is read through refs
   useEffect(() => {
@@ -469,6 +559,7 @@ export function Board({
       sound: tearSound,
       onTear: () => {
         const s = player.current?.state();
+        if (s === "ended") cue();
         if (s === "paused" || s === "ended") player.current?.resume();
       },
     });
@@ -499,17 +590,16 @@ export function Board({
         data-full={shown ? "" : undefined}
         data-playing={sound === "playing" ? "" : undefined}
         data-sound={song ? sound : undefined}
-        // the preview has run out: once the record stops, the tonearm lifts
-        data-lifted={song && sound === "ended" ? "" : undefined}
         aria-hidden="true"
       >
         {/* the turntable; the record on its platter turns while a song
-            plays; its tonearm laid back over the record. (plain images:
-            fixed files, sized by the board, the zone named for them) */}
+            plays; its tonearm (a picture of its own, round 8z) is in its own
+            layer below. (plain images: fixed files, sized by the board, the
+            zone named for them) */}
         {/* biome-ignore lint/performance/noImgElement: a fixed picture sized by the board's own scale */}
         <img
           className="board-deck"
-          src="/board/deck.webp"
+          src="/board/deck-base.webp"
           alt=""
           width={620}
           height={506}
@@ -529,16 +619,6 @@ export function Board({
             draggable={false}
           />
         </span>
-        {/* biome-ignore lint/performance/noImgElement: a fixed picture sized by the board's own scale */}
-        <img
-          className="board-arm"
-          src="/board/arm.webp"
-          alt=""
-          width={620}
-          height={506}
-          decoding="async"
-          draggable={false}
-        />
       </div>
       <div className="board-under" ref={under}>
         <p className="board-hint" hidden={!!shown}>
@@ -649,6 +729,62 @@ export function Board({
           ) : null}
           <span className="board-progress" aria-hidden="true" />
         </div>
+      </div>
+      {/* the tonearm: the deck's box again, but over the photos, so it
+          passes over one lying on the record (round 8z fix). nothing in it
+          takes a press */}
+      <div
+        className="board-armzone"
+        ref={armzone}
+        data-arm={arm}
+        data-playing={sound === "playing" ? "" : undefined}
+        style={
+          {
+            "--arm-rest": `${ARM_REST}deg`,
+            "--arm-lead": `${ARM_LEAD}deg`,
+            "--arm-span": `${ARM_RUNOUT - ARM_LEAD}deg`,
+          } as React.CSSProperties
+        }
+        aria-hidden="true"
+      >
+        {/* the arm's base (its pivot and cue lever), cut out of the deck's
+            own picture at the same size (scratchpad r8z/pivot/crop.py), so
+            a photo never comes between the base and the arm on it */}
+        {/* biome-ignore lint/performance/noImgElement: a fixed picture sized by the board's own scale */}
+        <img
+          className="board-arm-base"
+          src="/board/arm-base.webp"
+          alt=""
+          width={620}
+          height={506}
+          decoding="async"
+          draggable={false}
+        />
+        {/* the arm, turned about its pivot; its shadow a dark copy of it
+              under it, set off down and to the right on the board (board.css) */}
+        <span className="board-arm">
+          <span className="board-arm-shade">
+            {/* biome-ignore lint/performance/noImgElement: a fixed picture sized by the board's own scale */}
+            <img
+              src="/board/arm-full.webp"
+              alt=""
+              width={620}
+              height={506}
+              decoding="async"
+              draggable={false}
+            />
+          </span>
+          {/* biome-ignore lint/performance/noImgElement: a fixed picture sized by the board's own scale */}
+          <img
+            className="board-arm-top"
+            src="/board/arm-full.webp"
+            alt=""
+            width={620}
+            height={506}
+            decoding="async"
+            draggable={false}
+          />
+        </span>
       </div>
       <svg className="board-strings" ref={strings} aria-hidden="true">
         {Array.from({ length: TIES }, (_, n) => (
