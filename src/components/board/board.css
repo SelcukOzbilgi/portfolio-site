@@ -535,7 +535,7 @@
   animation: board-spin 1.8s linear infinite paused;
 }
 
-.v2 .board-zone[data-playing] .board-disc {
+.v2 .board-zone:is([data-playing], [data-coast]) .board-disc {
   animation-play-state: running;
 }
 

@@ -30,6 +30,9 @@ export type SongState =
 export type Meta = { title: string; artist: string; artwork?: string };
 
 const FADE_MS = 250;
+/** a pause ducks the sound out over this long, and going on fades it back
+ * in over the same */
+const DUCK_MS = 150;
 /** the last seconds of a song, faded to silence (and the record slows) */
 export const END_S = 2.5;
 
@@ -68,18 +71,30 @@ export function createPlayer(on: {
   let fading = 0;
   let ticking = 0;
   let hiddenPause = false;
+  // a pause on its way down: `finish` pauses the element now
+  let ducking: { finish: () => void; cancel: () => void } | null = null;
   // where else the wanted song can come from, if this one won't play
   let rest: string[] = [];
+
+  const length = (a: HTMLAudioElement) =>
+    Number.isFinite(a.duration) ? a.duration : 0;
+
+  /** where the wanted song is, said again (the bar, the clock, the arm) */
+  const here = () => {
+    const a = el;
+    if (a?.hasAttribute("src") && loaded === token)
+      on.time(a.currentTime, length(a));
+  };
 
   const set = (s: SongState) => {
     if (s === state) return;
     state = s;
+    // (every change says where the song is, so a stopped clock is always
+    // the song's own place, never one left over from an earlier frame)
+    if (s !== "idle") here();
     on.state(s);
     if (s === "playing") tick();
   };
-
-  const length = (a: HTMLAudioElement) =>
-    Number.isFinite(a.duration) ? a.duration : 0;
 
   /** the one place the wanted song's volume is set: its fade-in times how
    * much is left before its end. (never a song fading out, which has its
@@ -108,7 +123,7 @@ export function createPlayer(on: {
     Math.min(1, Math.max(0, (t - t0) / FADE_MS));
 
   /** the wanted song comes up from silence */
-  const fadeIn = () => {
+  const fadeIn = (ms = FADE_MS) => {
     cancelAnimationFrame(fading);
     fading = 0;
     const a = el;
@@ -121,7 +136,7 @@ export function createPlayer(on: {
         fading = 0;
         return;
       }
-      const k = progress(t, t0);
+      const k = Math.min(1, Math.max(0, (t - t0) / ms));
       level = from + (1 - from) * k;
       loud();
       fading = k < 1 ? requestAnimationFrame(step) : 0;
@@ -197,8 +212,16 @@ export function createPlayer(on: {
     // song is still wanted (not one fading out after a swap or a stop)
     const mine = () =>
       a === el && a.hasAttribute("src") && loaded === token && state !== "idle";
-    a.addEventListener("playing", () => mine() && set("playing"));
-    a.addEventListener("waiting", () => mine() && set("loading"));
+    // (not while a pause is on its way down: the listener's pause wins over
+    // a play() that only got going after it)
+    a.addEventListener(
+      "playing",
+      () => mine() && !(state === "paused" && ducking) && set("playing"),
+    );
+    a.addEventListener(
+      "waiting",
+      () => mine() && state === "playing" && set("loading"),
+    );
     a.addEventListener("ended", () => {
       if (!mine()) return;
       on.time(a.duration || 0, a.duration || 0);
@@ -233,7 +256,7 @@ export function createPlayer(on: {
   };
 
   /** play from where it is; a refusal (no tap yet, or no file) is a state */
-  const start = (t: number) => {
+  const start = (t: number, ms = FADE_MS) => {
     const a = el;
     if (!a) return;
     // (a song asked for, or falling back, with the tab hidden waits for it to
@@ -246,7 +269,8 @@ export function createPlayer(on: {
     const current = () => a === el && t === token && loaded === t;
     a.play()
       .then(() => {
-        if (current()) fadeIn();
+        // (paused again before it got going: it stays silent)
+        if (current() && state !== "paused") fadeIn(ms);
       })
       .catch((e: unknown) => {
         if (!current()) return;
@@ -282,12 +306,17 @@ export function createPlayer(on: {
   document.addEventListener("visibilitychange", onVisible);
 
   return {
+    /** what the song is doing now (the board asks this when pressed: its
+     * own copy is a render behind) */
+    state: () => state,
+
     /** a song from the start, from the first of its sources that plays.
      * it starts right here, in the tap or the drop: whatever was playing
      * fades out on the other element, or (volume fixed) just stops */
     play(sources: readonly string[], meta: Meta) {
       const t = ++token;
       hiddenPause = false;
+      ducking?.cancel();
       set("loading");
       on.time(0, 0);
       media(meta);
@@ -313,22 +342,81 @@ export function createPlayer(on: {
       start(t);
     },
 
+    /** held where it is (the press on pause): the sound ducks out over
+     * DUCK_MS, then the element pauses there. (volume fixed, or a hidden
+     * tab: it just stops.) the state is "paused" at once */
+    pause() {
+      const a = el;
+      if (!a?.hasAttribute("src") || loaded !== token) return;
+      if (state !== "playing" && state !== "loading") return;
+      // (a pause is the listener's own: the tab coming back doesn't undo it)
+      hiddenPause = false;
+      cancelAnimationFrame(fading);
+      fading = 0;
+      set("paused");
+      ducking?.cancel();
+      if (fixed || document.hidden || a.paused) {
+        a.pause();
+        return;
+      }
+      const from = level;
+      const t0 = performance.now();
+      let raf = 0;
+      const stop = () => {
+        cancelAnimationFrame(raf);
+        clearTimeout(timer);
+        ducking = null;
+      };
+      const finish = () => {
+        stop();
+        if (a !== el || state !== "paused") return;
+        a.pause();
+        // (held: the clock, the bar and the arm say exactly where)
+        here();
+      };
+      // (on a timer too: frames stop in a hidden tab)
+      const timer = window.setTimeout(finish, DUCK_MS + 50);
+      const step = (t: number) => {
+        const k = Math.min(1, Math.max(0, (t - t0) / DUCK_MS));
+        level = from * (1 - k);
+        loud();
+        if (k < 1) raf = requestAnimationFrame(step);
+        else finish();
+      };
+      raf = requestAnimationFrame(step);
+      ducking = { finish, cancel: stop };
+    },
+
     /** after a refusal, a pause or the end: again, from a tap (after the
-     * end, the same preview from its start) */
+     * end, the same preview from its start; after a pause, from where it
+     * was, fading back in over DUCK_MS) */
     resume() {
       const a = el;
       if (!a?.hasAttribute("src") || loaded !== token) return;
-      if (a.ended || state === "ended") a.currentTime = 0;
+      const held = state === "paused";
+      if (a.ended || state === "ended") {
+        a.currentTime = 0;
+        // (back at the start: the bar, the clock and the tonearm with it)
+        on.time(0, length(a));
+      }
+      // (pressed again while it was still ducking out: it never stopped)
+      if (ducking && !a.paused) {
+        ducking.cancel();
+        set("playing");
+        fadeIn(DUCK_MS);
+        return;
+      }
       level = 0;
       if (!fixed) a.volume = 0;
       set("loading");
-      start(token);
+      start(token, held ? DUCK_MS : FADE_MS);
     },
 
     /** fade out (or, volume fixed, stop) and let go of the file */
     stop() {
       token++;
       hiddenPause = false;
+      ducking?.cancel();
       rest = [];
       set("idle");
       on.time(0, 0);

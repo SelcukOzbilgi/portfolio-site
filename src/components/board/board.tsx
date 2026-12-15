@@ -40,6 +40,8 @@ const NUDGE_PX = 12; // an arrow key; with shift, four times as far
 // the record comes up to speed over a song's first moments, and runs down
 // to a stop over its last END_S seconds (as its sound fades)
 const SPIN_UP_S = 0.8;
+// a pause: the record runs down to a stop over this long
+const COAST_MS = 600;
 // a string round the board between each photo and the next, and three to
 // the record: the paths are made here and drawn by motion.ts
 const TIES = BOARD.length + Math.min(3, BOARD.length);
@@ -103,6 +105,10 @@ export function Board({
   // the one audio element, made the first time a photo is played
   const player = useRef<Player | null>(null);
 
+  // when the record last began to turn (a song, or one going on after a
+  // pause): it comes up to speed from there
+  const turning = useRef(0);
+
   const cardEl = (id: string) =>
     area.current?.querySelector<HTMLElement>(`[data-pin="${id}"]`) ?? null;
 
@@ -118,8 +124,9 @@ export function Board({
     if (!turn) return;
     // (never quite 0: a css turn paused at speed 0 loses its place in
     // chrome, and the record would jump back to where it started)
+    const up = (performance.now() - turning.current) / 1000 / SPIN_UP_S;
     const rate = of
-      ? Math.max(0.02, Math.min(1, at / SPIN_UP_S, (of - at) / END_S))
+      ? Math.max(0.02, Math.min(1, at / SPIN_UP_S, up, (of - at) / END_S))
       : 1;
     if (Math.abs(turn.playbackRate - rate) > 0.001) turn.playbackRate = rate;
   };
@@ -128,7 +135,9 @@ export function Board({
   const showTime = (at: number, of: number) => {
     now.current?.style.setProperty("--p", of ? (at / of).toFixed(4) : "0");
     if (time.current) time.current.textContent = of ? clock(at) : "";
-    spin(at, of);
+    // (a pause running the record down sets its own speed)
+    const z = zone.current;
+    if (!z || !("coast" in z.dataset)) spin(at, of);
   };
 
   const songs = () => {
@@ -368,16 +377,71 @@ export function Board({
             : sound === "paused"
               ? `${song.title} paused`
               : "";
-  // a stopped song starts again from the pill's play button (its name)
-  const again =
-    sound === "ended" ? "Play again:" : sound === "paused" ? "Play" : null;
+  // the ticket's play button: a playing song pauses from it, and a paused
+  // or ended one goes on (ended: from the start) (its name says which)
+  const going = sound === "playing" || sound === "loading";
+  const toggle = !!song && (going || sound === "paused" || sound === "ended");
+  const toggleName = going
+    ? "Pause"
+    : sound === "ended"
+      ? "Play again:"
+      : "Play";
+
+  // a pause: the record runs down to a stop (not dead still at once), and
+  // going on it comes back up to speed (spin)
+  const was = useRef<SongState>("idle");
+  useEffect(() => {
+    const before = was.current;
+    was.current = sound;
+    if (sound === "playing" && before !== "playing")
+      turning.current = performance.now();
+    const z = zone.current;
+    const turn = disc.current
+      ?.getAnimations()
+      .find((a) => "animationName" in a && a.animationName === "board-spin");
+    if (sound !== "paused" || before !== "playing" || !z || !turn) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const from = turn.playbackRate;
+    const t0 = performance.now();
+    let raf = 0;
+    const coast = (on: boolean) => {
+      if (on) z.dataset.coast = "";
+      else delete z.dataset.coast;
+    };
+    coast(true);
+    const step = (t: number) => {
+      const k = Math.min(1, Math.max(0, (t - t0) / COAST_MS));
+      turn.playbackRate = Math.max(0.02, from * (1 - k) * (1 - k));
+      if (k < 1) raf = requestAnimationFrame(step);
+      else coast(false);
+    };
+    raf = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(raf);
+      coast(false);
+    };
+  }, [sound]);
+
+  /** the ticket's play button. the player says what the song is doing (the
+   * render's `sound` can be a frame behind it). the torn stub stays torn
+   * through a pause and going on: only "play again" (the end) or a new song
+   * prints a new one */
+  const toggleSong = () => {
+    const p = player.current;
+    if (!p) return;
+    const s = p.state();
+    if (s === "playing" || s === "loading") {
+      p.pause();
+      return;
+    }
+    if (s === "ended") tear.current?.reset();
+    p.resume();
+  };
 
   // the stub tears off (round 8x): set up with each song's ticket; torn
-  // off, a stopped song starts again (it's the press, so it may)
-  const stopped = useRef(false);
-  useEffect(() => {
-    stopped.current = sound === "paused" || sound === "ended";
-  }, [sound]);
+  // off, a stopped song starts again (it's the press, so it may), keeping
+  // its torn ticket
+
   const ticket = song ? placed : null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new ticket for each song (placed); the rest is read through refs
   useEffect(() => {
@@ -401,7 +465,8 @@ export function Board({
       reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       sound: tearSound,
       onTear: () => {
-        if (stopped.current) player.current?.resume();
+        const s = player.current?.state();
+        if (s === "paused" || s === "ended") player.current?.resume();
       },
     });
     tear.current = made;
@@ -525,22 +590,23 @@ export function Board({
               ) : null}
             </span>
           </span>
-          {/* a stopped song starts again from here: its own button, so it's
-              never cut off with the words */}
-          {song && again ? (
+          {/* a playing song pauses here, and a stopped one goes on (or, at
+              its end, starts again): its own button, so it's never cut off
+              with the words */}
+          {song && toggle ? (
             <button
               type="button"
               className="board-again"
-              aria-label={`${again} ${song.title}`}
-              title={sound === "ended" ? "play again" : "play"}
-              onClick={() => {
-                // (a new ticket for it, if its stub was torn off)
-                tear.current?.reset();
-                player.current?.resume();
-              }}
+              data-going={going ? "" : undefined}
+              aria-label={`${toggleName} ${song.title}`}
+              onClick={toggleSong}
             >
               <svg viewBox="0 0 12 12" aria-hidden="true">
-                <path d="M4 2.6v6.8L9.6 6z" />
+                {going ? (
+                  <path d="M3.4 2.6h1.9v6.8H3.4zM6.7 2.6h1.9v6.8H6.7z" />
+                ) : (
+                  <path d="M4 2.6v6.8L9.6 6z" />
+                )}
               </svg>
             </button>
           ) : null}
