@@ -1044,18 +1044,21 @@
   stroke-linecap: round;
 }
 
-/* how far through the song (only once there is one): the tear's dots
-   filling with ink, cut (not squeezed, so they stay in step with the
-   dots under them) */
+/* how far through the song (only once there is one): a fine rule along
+   the ticket's foot, filling with ink. (round 8z fix: the rule itself is
+   drawn, faint, the whole way: on its own, the first seconds of ink read
+   as a stray dash under the cover) */
 .v2 .board-progress {
   position: absolute;
   right: 9px;
   bottom: 3px;
   left: 11px;
   height: 1px;
-  background: var(--ink);
-  opacity: 0.45;
-  clip-path: inset(0 calc((1 - var(--p, 0)) * 100%) 0 0);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ink) 45%, #0000) calc(var(--p, 0) * 100%),
+    rgb(20 20 20 / 0.11) 0
+  );
   pointer-events: none;
 }
 

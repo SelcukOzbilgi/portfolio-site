@@ -226,6 +226,9 @@ export function Board({
       line.style.setProperty("--fs", `${fs}px`);
       if (!over()) break;
     }
+    // (still cut: whole on hover; never a tooltip for words already whole)
+    if (over()) line.title = line.textContent ?? "";
+    else line.removeAttribute("title");
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: set up once; fitLine only reads refs
   useEffect(() => {
@@ -576,11 +579,7 @@ export function Board({
           <span className="board-now-text">
             <span className="board-now-title">{shown?.caption}</span>
             <span className="board-now-time" ref={time} aria-hidden="true" />
-            <span
-              className="board-now-song"
-              ref={songLine}
-              title={split ? line : undefined}
-            >
+            <span className="board-now-song" ref={songLine}>
               <span className="board-now-s">{split ? song.title : status}</span>
               {split ? (
                 <>
