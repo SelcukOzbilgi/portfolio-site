@@ -111,6 +111,7 @@ export function Board({
   const spots = useRef<Layout | null>(layout);
   const strings = useRef<SVGSVGElement>(null);
   const pins = useRef<SVGSVGElement>(null);
+  const pinsUp = useRef<SVGSVGElement>(null);
   const motion = useRef<Motion | null>(null);
   const live = useRef({
     // a press that turned into a drag doesn't also count as a press
@@ -307,7 +308,8 @@ export function Board({
     const z = zone.current;
     const s = strings.current;
     const p = pins.current;
-    if (!box || !z || !s || !p) return;
+    const up = pinsUp.current;
+    if (!box || !z || !s || !p || !up) return;
     const cards = BOARD.map((pin) => cardEl(pin.id)).filter(
       (el): el is HTMLElement => el !== null,
     );
@@ -318,6 +320,7 @@ export function Board({
       cards,
       strings: s,
       pins: p,
+      lift: up,
       board: BOARD,
       layout,
       places,
@@ -838,6 +841,13 @@ export function Board({
         {Array.from({ length: TIES * 2 }, (_, n) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: two pins per string, fixed
           <circle key={n} r="2.6" />
+        ))}
+      </svg>
+      {/* the pins of the photo in hand, over it and over the tonearm */}
+      <svg className="board-pins board-pins-up" ref={pinsUp} aria-hidden="true">
+        {Array.from({ length: TIES * 2 }, (_, n) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the same two pins per string, fixed
+          <circle key={n} r="2.6" display="none" />
         ))}
       </svg>
     </div>

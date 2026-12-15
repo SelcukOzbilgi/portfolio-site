@@ -1084,7 +1084,10 @@
   display: none;
 }
 
-/* the strings, behind the photos, and the pins they're tied with, above */
+/* the strings, behind the photos, and the pins they're tied with, above
+   them. The tonearm (z 40) stands over the board, so it's over the strings,
+   the photos and their pins alike; only the photo in hand (z 1000) and its
+   pins (.board-pins-up, motion.ts) come over it */
 .v2 :is(.board-strings, .board-pins) {
   position: absolute;
   inset: 0;
@@ -1099,7 +1102,11 @@
 }
 
 .v2 .board-pins {
-  z-index: 900;
+  z-index: 30;
+}
+
+.v2 .board-pins-up {
+  z-index: 1001;
 }
 
 .v2 .board-strings path {
