@@ -1,3 +1,4 @@
+import { revealItem } from "@/components/reveal";
 import { PartPage, PostItem } from "@/components/work";
 import { POSTS } from "@/content/work";
 
@@ -7,12 +8,17 @@ export default function Blog() {
     <PartPage part="blog">
       {() =>
         POSTS.length === 0 ? (
-          <p className="tx part fade">Nothing written yet.</p>
+          <p {...revealItem(0, "tx part fade", true)}>Nothing written yet.</p>
         ) : (
           <ol className="posts part">
             {POSTS.map((post, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: fixed list
-              <PostItem key={i} post={post} seed={131 + i * 7} />
+              <PostItem
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed list
+                key={i}
+                post={post}
+                seed={131 + i * 7}
+                index={i}
+              />
             ))}
           </ol>
         )

@@ -1,3 +1,4 @@
+import type { Reveal } from "@/components/reveal";
 import { underline } from "@/components/sketch";
 import { SAID_WHO } from "@/utils/site";
 
@@ -52,15 +53,26 @@ const cut = (text: string): Bit[] => {
   return bits;
 };
 
-/** a paragraph's text, with each known site's address made a link */
-export function Linked({ text, seed }: { text: string; seed: number }) {
+/**
+ * a paragraph's text, with each known site's address made a link. with rv,
+ * written in word by word, a link arriving whole in its slot (reveal.tsx)
+ */
+export function Linked({
+  text,
+  seed,
+  rv,
+}: {
+  text: string;
+  seed: number;
+  rv?: Reveal;
+}) {
   const bits = cut(text);
-  if (!bits.some((bit) => bit.href)) return text;
+  if (!bits.some((bit) => bit.href)) return rv ? rv.words(text) : text;
   return bits.map((bit) =>
     bit.href ? (
       <a
         key={bit.at}
-        className="lnk"
+        {...(rv ? rv.unit("lnk") : { className: "lnk" })}
         href={bit.href}
         target="_blank"
         rel="noopener noreferrer"
@@ -75,6 +87,8 @@ export function Linked({ text, seed }: { text: string; seed: number }) {
         </span>
         <span className="sr-only"> (opens in a new tab)</span>
       </a>
+    ) : rv ? (
+      <span key={bit.at}>{rv.words(bit.text)}</span>
     ) : (
       bit.text
     ),

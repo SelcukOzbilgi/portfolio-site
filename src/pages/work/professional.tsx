@@ -1,3 +1,4 @@
+import { revealItem } from "@/components/reveal";
 import { JobItem, PartPage } from "@/components/work";
 import { JOBS } from "@/content/work";
 
@@ -7,7 +8,7 @@ export default function Professional() {
     <PartPage part="professional" previews={JOBS}>
       {(setHover) => (
         <section className="part" aria-labelledby="jobs">
-          <h2 id="jobs" className="jobs-label fade">
+          <h2 id="jobs" {...revealItem(0, "jobs-label fade")}>
             <span aria-hidden="true">{"// exp"}</span>
             <span className="sr-only">Where I've worked</span>
           </h2>
@@ -19,6 +20,7 @@ export default function Professional() {
                 job={job}
                 seed={23 + i * 7}
                 setHover={setHover}
+                index={i + 1}
               />
             ))}
           </ul>

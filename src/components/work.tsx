@@ -9,6 +9,7 @@ import {
   peek,
   preload,
 } from "@/components/pixel-preview";
+import { revealItem } from "@/components/reveal";
 import { Pot, SocialSign, underline } from "@/components/sketch";
 import { showDate } from "@/content/life";
 import {
@@ -58,14 +59,17 @@ export function JobItem({
   job,
   seed,
   setHover,
+  index = 0,
 }: {
   job: Job;
   seed: number;
   setHover: SetHover;
+  /** its place on the page, for the order things come in (reveal.tsx) */
+  index?: number;
 }) {
   const org = <span className="tx">{job.org}</span>;
   return (
-    <li className="job fade">
+    <li {...revealItem(index, "job fade")}>
       <p className="job-what">
         <span className="tx">{job.role}</span>
         <span className="sr-only"> at</span>{" "}
@@ -120,10 +124,13 @@ export function WorkItem({
   work,
   seed,
   setHover,
+  index = 0,
 }: {
   work: Work;
   seed: number;
   setHover: SetHover;
+  /** its place on the page, for the order things come in (reveal.tsx) */
+  index?: number;
 }) {
   const name = (
     <span
@@ -134,7 +141,7 @@ export function WorkItem({
     </span>
   );
   return (
-    <li className="work fade">
+    <li {...revealItem(index, "work fade")}>
       <span className="work-logo" aria-hidden="true">
         {work.logo ? (
           // biome-ignore lint/performance/noImgElement: tiny logo
@@ -176,10 +183,10 @@ export function WorkItem({
  * trailing off in dots, and a pot on the boil in the logo's column, so the
  * text still lines up with the names above it
  */
-function TeaserItem({ teaser }: Teaser) {
+function TeaserItem({ teaser, index = 0 }: Teaser & { index?: number }) {
   const cut = teaser.lastIndexOf(" ") + 1;
   return (
-    <li className="work teaser fade">
+    <li {...revealItem(index, "work teaser fade")}>
       <span className="work-logo" aria-hidden="true">
         <Pot seed={89} />
       </span>
@@ -193,9 +200,19 @@ function TeaserItem({ teaser }: Teaser) {
   );
 }
 
-export function StoryItem({ story }: { story: Story }) {
+export function StoryItem({
+  story,
+  index = 0,
+}: {
+  story: Story;
+  /** its place on the page, for the order things come in (reveal.tsx) */
+  index?: number;
+}) {
   return (
-    <li className="story fade" data-sample={story.sample ? "" : undefined}>
+    <li
+      {...revealItem(index, "story fade")}
+      data-sample={story.sample ? "" : undefined}
+    >
       <p className="when">
         <time dateTime={story.date}>{showDate(story.date)}</time>
         <span className="story-event">{story.event}</span>
@@ -216,7 +233,16 @@ export function StoryItem({ story }: { story: Story }) {
  * with a body of its own links to its page here (postPath); one that lives
  * elsewhere links out, as before; one with neither is plain text
  */
-export function PostItem({ post, seed }: { post: Post; seed: number }) {
+export function PostItem({
+  post,
+  seed,
+  index = 0,
+}: {
+  post: Post;
+  seed: number;
+  /** its place on the page, for the order things come in (reveal.tsx) */
+  index?: number;
+}) {
   const words = (
     <span
       className="lnk-t"
@@ -243,7 +269,10 @@ export function PostItem({ post, seed }: { post: Post; seed: number }) {
   );
   const preview = postPreview(post);
   return (
-    <li className="post fade" data-sample={post.sample ? "" : undefined}>
+    <li
+      {...revealItem(index, "post fade")}
+      data-sample={post.sample ? "" : undefined}
+    >
       <p className="when">
         <time dateTime={post.date}>{showDate(post.date)}</time>
       </p>
@@ -269,7 +298,7 @@ export function Works({
       {list.map((row, i) =>
         "teaser" in row ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed list
-          <TeaserItem key={i} teaser={row.teaser} />
+          <TeaserItem key={i} teaser={row.teaser} index={i + 1} />
         ) : (
           <WorkItem
             // biome-ignore lint/suspicious/noArrayIndexKey: fixed list
@@ -277,6 +306,7 @@ export function Works({
             work={row}
             seed={from + i * 7}
             setHover={setHover}
+            index={i + 1}
           />
         ),
       )}
@@ -362,7 +392,7 @@ export function PartList() {
     <nav aria-label="Work pages">
       <ul className="works parts">
         {PARTS.map((part, i) => (
-          <li key={part.key} className="work fade">
+          <li key={part.key} {...revealItem(i + 1, "work fade")}>
             <span className="work-logo" aria-hidden="true">
               <SocialSign kind={part.sign} seed={61 + i * 13} />
             </span>

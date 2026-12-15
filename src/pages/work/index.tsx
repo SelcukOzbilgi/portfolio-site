@@ -1,6 +1,7 @@
 import { useRouter } from "next/router";
 import { useEffect } from "react";
 import { Page } from "@/components/page";
+import { revealItem } from "@/components/reveal";
 import { PartList } from "@/components/work";
 import { PARTS } from "@/content/work";
 
@@ -28,7 +29,7 @@ export default function WorkHub() {
 
   return (
     <Page lead="Here's my" name="work.">
-      <p className="tx part fade hub-line">
+      <p {...revealItem(0, "tx part fade hub-line", true)}>
         In three parts: what I do for a living, what I build for fun, and what I
         write down.
       </p>
