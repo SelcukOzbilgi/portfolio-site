@@ -3,6 +3,7 @@ import { BoardFolder } from "@/components/board";
 import { ACT_MS, type Act, PetCat } from "@/components/istanbul/pet-cat";
 import { Linked } from "@/components/linked";
 import { Page } from "@/components/page";
+import { revealItem } from "@/components/reveal";
 import { Rule } from "@/components/sketch";
 import { Surfer } from "@/components/surfer";
 import { GlobePolaroids } from "@/components/ui/cobe-globe-polaroids";
@@ -170,7 +171,7 @@ export default function LifePage() {
       <div className="life-main" ref={main}>
         <BoardFolder />
         {SLICES.length === 0 ? (
-          <p className="tx part">
+          <p {...revealItem(0, "tx part", true)}>
             Nothing here yet. The first slice is coming.
           </p>
         ) : (
@@ -178,7 +179,7 @@ export default function LifePage() {
             {SLICES.map((slice, i) => (
               <li
                 key={`${slice.date}-${i}`}
-                className="slice"
+                {...revealItem(i, "slice")}
                 data-kind={slice.kind}
                 data-sample={slice.sample ? "" : undefined}
               >
