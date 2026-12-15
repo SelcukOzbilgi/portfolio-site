@@ -64,6 +64,14 @@
   padding-bottom: calc(0.1em + 4px);
 }
 
+/* links that stand on a line of their own (the way back under a post, the
+   parts of work) have nothing below them to run into, so their line and
+   number drop clear of the descenders: the g of "bloga" no longer sits on
+   its number on a phone */
+.v2[data-marks="guide"] :is(.post-back, .part-nav) .lnk-t {
+  padding-bottom: calc(0.1em + 4px);
+}
+
 .v2 .job {
   display: flex;
   justify-content: space-between;
