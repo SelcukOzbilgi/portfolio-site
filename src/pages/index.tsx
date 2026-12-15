@@ -10,6 +10,7 @@ import {
   PixelPreview,
   preload,
 } from "@/components/pixel-preview";
+import { chain, countWords, heldStarted, reveal } from "@/components/reveal";
 import { RulerIntro } from "@/components/ruler-intro";
 import { Scene } from "@/components/scenes";
 import {
@@ -119,6 +120,14 @@ const COPY: Token[][] = [
   ],
 ];
 
+// where each paragraph starts writing (components/reveal.tsx): a link, the
+// socials or the dots are one slot each
+const STARTS = chain(
+  COPY.map((tokens) =>
+    tokens.reduce((n, t) => n + (typeof t === "string" ? countWords(t) : 1), 0),
+  ),
+);
+
 const SOCIALS: readonly DockItem[] = [
   {
     ...PROFILES.x,
@@ -208,6 +217,9 @@ const measure = (root: HTMLElement, name: HTMLElement) => {
 
 export default function Home() {
   const [stage, setStage] = useState<Stage>("appear");
+  // the script came so late the held paragraphs began writing themselves:
+  // keep holding, so they finish as they are (components/reveal.tsx)
+  const [late, setLate] = useState(false);
   const [hover, setHover] = useState<Hover>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const columnRef = useRef<HTMLDivElement>(null);
@@ -237,7 +249,12 @@ export default function Home() {
         const lines = measure(root, name);
         setStage("sweep");
         const swept = (lines - 1) * LINE_GAP + LINE_MS + 120;
-        timers.push(setTimeout(() => setStage("out"), swept));
+        timers.push(
+          setTimeout(() => {
+            if (heldStarted(root)) setLate(true);
+            setStage("out");
+          }, swept),
+        );
         timers.push(setTimeout(() => setStage("settled"), swept + RETRACT));
       }, START),
     );
@@ -608,6 +625,10 @@ export default function Home() {
       ref={rootRef}
       className="v2"
       data-stage={stage}
+      // the paragraphs wait on their first frame while the name opens
+      data-rv-hold={
+        late || stage === "appear" || stage === "sweep" ? "" : undefined
+      }
       data-marks="guide"
       data-peek={hover?.open ? "" : undefined}
       style={
@@ -685,26 +706,37 @@ export default function Home() {
         </header>
 
         <div className="rest">
-          {COPY.map((tokens, p) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: fixed copy
-            <p key={p}>
-              {tokens.map((t, i) =>
-                typeof t === "string" ? (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: fixed copy
-                  <span key={i} className="fade">
-                    <span className="tx">{t}</span>
-                  </span>
-                ) : "net" in t ? (
-                  net(t.net, i)
-                ) : "dots" in t ? (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: fixed copy
-                  <TrailingDots key={i} word={t.dots} className="fade" />
-                ) : (
-                  link(t, i)
-                ),
-              )}
-            </p>
-          ))}
+          {COPY.map((tokens, p) => {
+            // each paragraph comes in word by word once the name is in, the
+            // next once this one is mostly written; a link, the socials'
+            // phrase or the dots arrive whole in their slot (reveal.tsx)
+            const rv = reveal(STARTS[p]);
+            const kids = tokens.map((t, i) =>
+              typeof t === "string" ? (
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed copy
+                <span key={i} className="fade">
+                  <span className="tx">{rv.words(t)}</span>
+                </span>
+              ) : (
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed copy
+                <span key={i} {...rv.unit()}>
+                  {"net" in t ? (
+                    net(t.net, i)
+                  ) : "dots" in t ? (
+                    <TrailingDots word={t.dots} className="fade" />
+                  ) : (
+                    link(t, i)
+                  )}
+                </span>
+              ),
+            );
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: fixed copy
+              <p key={p} {...rv.block()}>
+                {kids}
+              </p>
+            );
+          })}
         </div>
       </div>
 

@@ -2,6 +2,7 @@ import NextLink from "next/link";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Bosphorus } from "@/components/istanbul/icon";
 import { LOOK, TextureFilters } from "@/components/options";
+import { paced, reveal, watchItems } from "@/components/reveal";
 import { underline } from "@/components/sketch";
 import { labelLinks, watchLabels } from "@/utils/label-links";
 
@@ -50,6 +51,14 @@ export function Page({
     if (columnRef.current) labelLinks(columnRef.current);
   });
 
+  // the heading comes in word by word, and the page's items after it one
+  // at a time (components/reveal.tsx)
+  const head = reveal();
+  const leadWords = head.words(lead);
+  const nameWords = head.words(name);
+  // what comes after the heading starts once it's mostly written
+  const headEnd = head.next();
+
   return (
     <div
       className={className ? `v2 page ${className}` : "v2 page"}
@@ -58,13 +67,20 @@ export function Page({
       data-peek={peeking ? "" : undefined}
       style={LOOK}
     >
-      <div className="v2-column" ref={columnRef}>
+      <div
+        className={`v2-column ${paced}`}
+        style={{ "--rv-head-end": headEnd } as React.CSSProperties}
+        ref={(el) => {
+          columnRef.current = el;
+          return watchItems(el);
+        }}
+      >
         <header className="head fade">
-          <h1>
-            <span className="tx">{lead} </span>
+          <h1 {...head.block()}>
+            <span className="tx">{leadWords} </span>
             {/* the same box as the front page's name, but nothing to press */}
             <span className="name" data-inert="">
-              <span className="tx">{name}</span>
+              <span className="tx">{nameWords}</span>
               <span className="name-box" aria-hidden="true">
                 <i />
                 <i />
