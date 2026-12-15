@@ -3,6 +3,7 @@ import NextLink from "next/link";
 import { useRouter } from "next/router";
 import { useLayoutEffect, useState } from "react";
 import { Linked } from "@/components/linked";
+import { paced, reveal, revealItem, watchItems } from "@/components/reveal";
 import { underline } from "@/components/sketch";
 import { showDate } from "@/content/life";
 import type { Post, PostText } from "@/content/work";
@@ -122,7 +123,9 @@ export function PostArticle({ post }: { post: Post }) {
     : [["en", en]];
 
   return (
-    <article className="post post-page part fade" lang={lang}>
+    // its own watcher too: a post swapped for another (keyed by slug) brings
+    // new paragraphs, and those below the fold wait to be scrolled to
+    <article className="post post-page part fade" lang={lang} ref={watchItems}>
       {tr ? (
         <>
           <script
@@ -152,27 +155,46 @@ export function PostArticle({ post }: { post: Post }) {
         </p>
         {tr ? <LangSwitch lang={lang} choose={choose} /> : null}
       </div>
-      {versions.map(([l, text]) => (
-        <div key={l} className="post-lang" data-lang={l} lang={l}>
-          <h2 className="tx post-page-title">{text.title}</h2>
-          {text.body.map((para, k) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: fixed copy
-            <p key={k} className="tx post-body">
-              <Linked text={para} seed={131 + k * 7} />
+      {versions.map(([l, text]) => {
+        // the title and the first paragraph are written word by word after
+        // the page's heading, the rest come in a paragraph at a time
+        const title = reveal("var(--rv-head-end, 0ms)");
+        const titleWords = title.words(text.title);
+        const first = reveal(title.next());
+        const [lead, ...rest] = text.body;
+        // called, not drawn, so its words are counted before first.block()
+        const leadWords = lead
+          ? Linked({ text: lead, seed: 131, rv: first })
+          : null;
+        return (
+          <div
+            key={l}
+            className={`post-lang ${paced}`}
+            data-lang={l}
+            lang={l}
+            style={{ "--rv-items-at": first.next() } as React.CSSProperties}
+          >
+            <h2 {...title.block("tx post-page-title")}>{titleWords}</h2>
+            {lead ? <p {...first.block("tx post-body")}>{leadWords}</p> : null}
+            {rest.map((para, k) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: fixed copy
+              <p key={k} {...revealItem(k, "tx post-body", true)}>
+                <Linked text={para} seed={131 + (k + 1) * 7} />
+              </p>
+            ))}
+            <p className="post-back">
+              <NextLink className="lnk" href={WORK_PART_PATH.blog}>
+                <span
+                  className="lnk-t"
+                  style={{ "--pen": underline(149) } as React.CSSProperties}
+                >
+                  <span className="tx">{BACK[l]}</span>
+                </span>
+              </NextLink>
             </p>
-          ))}
-          <p className="post-back">
-            <NextLink className="lnk" href={WORK_PART_PATH.blog}>
-              <span
-                className="lnk-t"
-                style={{ "--pen": underline(149) } as React.CSSProperties}
-              >
-                <span className="tx">{BACK[l]}</span>
-              </span>
-            </NextLink>
-          </p>
-        </div>
-      ))}
+          </div>
+        );
+      })}
     </article>
   );
 }
