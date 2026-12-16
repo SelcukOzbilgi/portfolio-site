@@ -15,7 +15,7 @@
 
 /*
  * the pace, all of it here. a word takes --rv-word to come out of the
- * blur, the next one starts --rv-stagger later (about 13 words a second),
+ * blur, the next one starts --rv-stagger later (about 16 words a second),
  * and a block that would take longer than --rv-cap goes a little faster
  * instead. the next block starts once this one is --rv-chain written. a
  * whole paragraph or list item takes --rv-item, the next --rv-item-gap
@@ -25,12 +25,12 @@
 .chain,
 .block,
 .p {
-  --rv-word: 600ms;
-  --rv-stagger: 75ms;
-  --rv-cap: 3500ms;
+  --rv-word: 500ms;
+  --rv-stagger: 60ms;
+  --rv-cap: 2800ms;
   --rv-chain: 0.8;
-  --rv-item: 900ms;
-  --rv-item-gap: 180ms;
+  --rv-item: 720ms;
+  --rv-item-gap: 144ms;
   /* held text (see the end) writes itself anyway after this, should the
      script that lets go of it never run: longer than any opening */
   --rv-hold-after: 6s;
