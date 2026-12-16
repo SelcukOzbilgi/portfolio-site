@@ -111,7 +111,6 @@ export function Board({
   const spots = useRef<Layout | null>(layout);
   const strings = useRef<SVGSVGElement>(null);
   const pins = useRef<SVGSVGElement>(null);
-  const pinsUp = useRef<SVGSVGElement>(null);
   const motion = useRef<Motion | null>(null);
   const live = useRef({
     // a press that turned into a drag doesn't also count as a press
@@ -308,19 +307,22 @@ export function Board({
     const z = zone.current;
     const s = strings.current;
     const p = pins.current;
-    const up = pinsUp.current;
-    if (!box || !z || !s || !p || !up) return;
+    if (!box || !z || !s || !p) return;
     const cards = BOARD.map((pin) => cardEl(pin.id)).filter(
       (el): el is HTMLElement => el !== null,
     );
     if (cards.length !== BOARD.length) return;
+    const cardPins = BOARD.map((pin) =>
+      box.querySelector<SVGSVGElement>(`.board-pins[data-of="${pin.id}"]`),
+    ).filter((el): el is SVGSVGElement => el !== null);
+    if (cardPins.length !== BOARD.length) return;
     const m = createMotion({
       area: box,
       zone: z,
       cards,
       strings: s,
       pins: p,
-      lift: up,
+      cardPins,
       board: BOARD,
       layout,
       places,
@@ -837,19 +839,22 @@ export function Board({
           </button>
         );
       })}
-      <svg className="board-pins" ref={pins} aria-hidden="true">
-        {Array.from({ length: TIES * 2 }, (_, n) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: two pins per string, fixed
-          <circle key={n} r="2.6" />
-        ))}
-      </svg>
-      {/* the pins of the photo in hand, over it and over the tonearm */}
-      <svg className="board-pins board-pins-up" ref={pinsUp} aria-hidden="true">
-        {Array.from({ length: TIES * 2 }, (_, n) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the same two pins per string, fixed
-          <circle key={n} r="2.6" display="none" />
-        ))}
-      </svg>
+      {/* the pins, made by motion.ts: the record's on the deck, under every
+          photo; each photo's in its own layer, stacked just above it */}
+      <svg
+        className="board-pins"
+        ref={pins}
+        data-of="zone"
+        aria-hidden="true"
+      />
+      {BOARD.map((pin) => (
+        <svg
+          key={pin.id}
+          className="board-pins"
+          data-of={pin.id}
+          aria-hidden="true"
+        />
+      ))}
     </div>
   );
 }

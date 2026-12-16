@@ -89,11 +89,9 @@ type Rope = {
   p: Float64Array;
   q: Float64Array;
   path: SVGPathElement;
-  a: SVGCircleElement | undefined;
-  b: SVGCircleElement | undefined;
-  /** the same two pins, in the layer over the photo in hand */
-  ua: SVGCircleElement | undefined;
-  ub: SVGCircleElement | undefined;
+  /** its two pins, each in the layer of the photo (or record) it's on */
+  a: SVGCircleElement;
+  b: SVGCircleElement;
   shown: string;
   /** hidden for now (it would run beside another one) */
   off: boolean;
@@ -104,9 +102,10 @@ export type MotionOpts = {
   zone: HTMLElement;
   cards: HTMLElement[];
   strings: SVGSVGElement;
+  /** the record's own pins (on the deck: under every photo) */
   pins: SVGSVGElement;
-  /** the pins of the photo in hand, drawn over it (and over the tonearm) */
-  lift: SVGSVGElement;
+  /** each card's pins, one layer per card, stacked just above it */
+  cardPins: SVGSVGElement[];
   board: readonly Pinned[];
   layout: Layout | null;
   /** where photos were put by hand before (they go back there) */
@@ -178,7 +177,6 @@ export function createMotion(o: MotionOpts) {
   let gone = false;
   let order: number[] = o.cards.map((_, i) => i);
   let ropes: Rope[] = [];
-  let held = -1; // the photo in hand (its pins go over everything with it)
   let layout: Layout = o.layout ?? {};
 
   const drag = {
@@ -238,8 +236,8 @@ export function createMotion(o: MotionOpts) {
     o.area.style.setProperty("--z", `${z}px`);
     o.area.style.setProperty("--uw", `${underWidth(w)}px`);
     o.strings.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    o.pins.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    o.lift.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    for (const el of [o.pins, ...o.cardPins])
+      el.setAttribute("viewBox", `0 0 ${w} ${h}`);
     bodies.forEach((b, i) => {
       const [a, c] = sizeOf(o.board[i], i);
       b.cw = a * k;
@@ -307,9 +305,13 @@ export function createMotion(o: MotionOpts) {
     }
   };
 
+  /** the photos in order, each with its pins just above it (and under the
+   * next photo up): 10, 12… for the photos, 11, 13… for their pins, all
+   * under the tonearm (40). One in hand is lifted with its pins (1000) */
   const restack = () => {
     order.forEach((i, n) => {
-      o.cards[i].style.zIndex = String(10 + n);
+      o.cards[i].style.zIndex = String(10 + n * 2);
+      o.cardPins[i].style.zIndex = String(11 + n * 2);
     });
   };
 
@@ -495,14 +497,10 @@ export function createMotion(o: MotionOpts) {
       if (d !== r.shown) {
         r.path.setAttribute("d", d);
         r.shown = d;
-        r.a?.setAttribute("cx", f(p[0]));
-        r.a?.setAttribute("cy", f(p[1]));
-        r.b?.setAttribute("cx", f(p[n]));
-        r.b?.setAttribute("cy", f(p[n + 1]));
-        r.ua?.setAttribute("cx", f(p[0]));
-        r.ua?.setAttribute("cy", f(p[1]));
-        r.ub?.setAttribute("cx", f(p[n]));
-        r.ub?.setAttribute("cy", f(p[n + 1]));
+        r.a.setAttribute("cx", f(p[0]));
+        r.a.setAttribute("cy", f(p[1]));
+        r.b.setAttribute("cx", f(p[n]));
+        r.b.setAttribute("cy", f(p[n + 1]));
       }
     }
   };
@@ -588,28 +586,24 @@ export function createMotion(o: MotionOpts) {
       isNarrow(w, h, k),
     );
     const paths = [...o.strings.querySelectorAll("path")];
-    const dots = [...o.pins.querySelectorAll("circle")];
-    const ups = [...o.lift.querySelectorAll("circle")];
+    for (const r of ropes) {
+      r.a.remove();
+      r.b.remove();
+    }
     ropes = ties.slice(0, paths.length).map((t, n) => ({
       tie: t,
       p: new Float64Array(POINTS * 2),
       q: new Float64Array(POINTS * 2),
       path: paths[n],
-      a: dots[n * 2],
-      b: dots[n * 2 + 1],
-      ua: ups[n * 2],
-      ub: ups[n * 2 + 1],
+      a: pin(t[0]),
+      b: pin(t[1]),
       shown: "",
       off: false,
     }));
-    // strings (and pins) not needed on this board stay hidden
+    // strings not needed on this board stay hidden
     paths.forEach((el, n) => {
       el.setAttribute("display", n < ropes.length ? "inline" : "none");
     });
-    dots.forEach((el, n) => {
-      el.setAttribute("display", n < ropes.length * 2 ? "inline" : "none");
-    });
-    for (const el of ups) el.setAttribute("display", "none");
     ropes.forEach(show);
     tidy();
   };
@@ -648,25 +642,27 @@ export function createMotion(o: MotionOpts) {
 
   /** the strings tied to card i, drawn a little stronger while it's carried */
   const mark = (i: number, on: boolean) => {
-    held = on ? i : -1;
     for (const r of ropes)
-      if (r.tie[0] === i || r.tie[1] === i) {
+      if (r.tie[0] === i || r.tie[1] === i)
         r.path.toggleAttribute("data-on", on);
-        show(r);
-      }
   };
 
-  /** a string and its two pins, shown or not. The pins sit with their
-   * photos: under the tonearm (which stands over the board), except the
-   * photo in hand's, which go over it with the photo */
+  /** a pin for one end of a string, in the layer of what it's pinned to:
+   * a photo's pins stack with that photo (so a photo above it covers them),
+   * the record's sit on the deck, under every photo */
+  function pin(e: End) {
+    const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("r", "2.6");
+    (e === "zone" ? o.pins : o.cardPins[e]).append(c);
+    return c;
+  }
+
+  /** a string and its two pins, shown or not */
   function show(r: Rope) {
     const on = r.off ? "none" : "inline";
-    const up = (e: End) => !r.off && e === held;
     r.path.setAttribute("display", on);
-    r.a?.setAttribute("display", up(r.tie[0]) ? "none" : on);
-    r.b?.setAttribute("display", up(r.tie[1]) ? "none" : on);
-    r.ua?.setAttribute("display", up(r.tie[0]) ? "inline" : "none");
-    r.ub?.setAttribute("display", up(r.tie[1]) ? "inline" : "none");
+    r.a.setAttribute("display", on);
+    r.b.setAttribute("display", on);
   }
 
   /** with a photo on the record, the record's own string to it, or to a
@@ -813,6 +809,7 @@ export function createMotion(o: MotionOpts) {
         b.tsc = o.reduced ? 1 : LIFT;
         b.el.dataset.lifted = "";
         b.el.style.zIndex = "1000";
+        o.cardPins[drag.i].style.zIndex = "1001";
         mark(drag.i, true);
       }
       const prev = drag.samples.at(-1) ?? first;
@@ -906,6 +903,11 @@ export function createMotion(o: MotionOpts) {
       cancelAnimationFrame(sized);
       raf = 0;
       sized = 0;
+      // its pins were made here: they go with it
+      for (const r of ropes) {
+        r.a.remove();
+        r.b.remove();
+      }
     },
   };
 }
