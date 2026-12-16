@@ -48,7 +48,7 @@ const PIN_IN = 5; // a string's pin sits this far inside the card's edge
 const SHOWN = 0.4;
 /** the record on the turntable's platter, in turntable heights (z) from the
  * turntable's middle: a little left of it, and its radius (board.css
- * .board-record, measured off public/board/deck.webp) */
+ * .board-record, measured off public/board/deck-base.webp) */
 const DISC_X = -0.1217;
 const DISC_Y = -0.0171;
 const DISC = 0.4749;

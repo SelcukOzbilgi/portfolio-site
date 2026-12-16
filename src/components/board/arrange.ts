@@ -45,7 +45,7 @@ const SIZES: Record<Pinned["shape"], [number, number][]> = {
 
 /** the turntable's height on a full-size board (its wooden plinth) */
 const ZONE = 232;
-/** and how much wider than tall it is (public/board/deck.webp) */
+/** and how much wider than tall it is (public/board/deck-base.webp) */
 export const DECK_ASPECT = 1.2354;
 /** the frame sits this far above the middle, for the words under it */
 export const ZONE_LIFT = 30;
